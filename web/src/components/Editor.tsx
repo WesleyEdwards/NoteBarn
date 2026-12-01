@@ -18,6 +18,7 @@ import {
 import {tags as t} from "@lezer/highlight"
 import {dirname, isNoteLink, linkTextFor, noteTitle, parseWikilink} from "@notebarn/shared/paths"
 import {frontmatter} from "../markdown/frontmatter"
+import {livePreview} from "../markdown/livePreview"
 import {cycleHeading, insertWikilink, toggleTask, toggleWrap} from "../markdown/commands"
 
 /** Formatting commands, for the toolbar. */
@@ -205,6 +206,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
         EditorView.contentAttributes.of({spellcheck: "true", autocorrect: "on", autocapitalize: "sentences"}),
         placeholder("Start writing…"),
         ...(props.renderEmbed ? [embedField] : []),
+        livePreview((link) => latest.current.onOpenLink(link)),
         autocompletion({override: [wikilinkCompletion(() => latest.current.paths())], icons: false}),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return

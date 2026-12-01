@@ -1,4 +1,4 @@
-import {parseWikilink} from "@notebarn/shared/paths"
+import {parseWikilink, type Wikilink} from "@notebarn/shared/paths"
 
 /** Links made from `[[...]]` use this scheme, so the renderer can tell them from ordinary links. */
 export const WIKILINK_PREFIX = "wikilink:"
@@ -15,6 +15,11 @@ interface MdNode {
   data?: Record<string, unknown>
 }
 
+/** Returns the text a `[[link]]` shows as: its alias, or else its target and heading. */
+export function wikilinkLabel(link: Wikilink): string {
+  return link.alias ?? (link.target ? link.target + (link.heading ? ` > ${link.heading}` : "") : (link.heading ?? ""))
+}
+
 /** Splits one text node's value into text and link nodes. */
 export function splitWikilinks(value: string): MdNode[] {
   const out: MdNode[] = []
@@ -24,7 +29,7 @@ export function splitWikilinks(value: string): MdNode[] {
     if (at > last) out.push({type: "text", value: value.slice(last, at)})
     const embed = m[1] === "!"
     const link = parseWikilink(m[2])
-    const label = link.alias ?? (link.target ? link.target + (link.heading ? ` > ${link.heading}` : "") : (link.heading ?? ""))
+    const label = wikilinkLabel(link)
     const target = link.target + (link.heading ? `#${link.heading}` : "")
     // An embed's alias is its size (`![[photo.png|300]]`), so it goes along.
     const url = embed && link.alias ? `${target}|${link.alias}` : target

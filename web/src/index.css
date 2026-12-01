@@ -867,6 +867,62 @@ kbd {
   padding: 2px 0;
 }
 
+/* Live preview: markdown drawn in place in the editor. */
+
+.cm-lp-wikilink,
+.cm-lp-link {
+  color: var(--accent-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cm-lp-wikilink:hover,
+.cm-lp-link:hover {
+  text-decoration: underline;
+}
+
+.cm-lp-checkbox {
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0 0.4em 0 0;
+  vertical-align: -0.15em;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.cm-lp-done {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+
+.cm-lp-bullet {
+  color: var(--text-muted);
+}
+
+.cm-lp-rule {
+  display: inline-block;
+  width: 100%;
+  vertical-align: middle;
+  border-top: 1px solid var(--border);
+}
+
+.editor .cm-line.cm-lp-quote {
+  border-left: 3px solid var(--accent);
+  padding-left: 14px;
+  color: var(--text-muted);
+}
+
+.editor .cm-line.cm-lp-codeblock {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  background: var(--bg-code);
+  padding: 0 14px;
+}
+
+.cm-lp-codeblock .cm-md-code {
+  background: none;
+}
+
 .embed-missing {
   color: var(--text-faint);
   font-size: 0.95em;
