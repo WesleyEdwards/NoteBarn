@@ -912,6 +912,11 @@ kbd {
   color: var(--text-muted);
 }
 
+/* Claude: CodeMirror draws the selection behind the text, where code block backgrounds would hide it. */
+.editor .cm-selectionLayer {
+  z-index: 1 !important;
+}
+
 .editor .cm-line.cm-lp-codeblock {
   font-family: var(--mono);
   font-size: 0.9em;
