@@ -912,9 +912,11 @@ kbd {
   color: var(--text-muted);
 }
 
-/* Claude: CodeMirror draws the selection behind the text, where code block backgrounds would hide it. */
+/* Claude: CodeMirror draws the selection behind the text, where code block backgrounds would hide it. Raised above the
+   text, it must let clicks through, or clicking inside a selection never reaches the editor. */
 .editor .cm-selectionLayer {
   z-index: 1 !important;
+  pointer-events: none;
 }
 
 .editor .cm-line.cm-lp-codeblock {

@@ -95,7 +95,7 @@ export function VersionHistory(props: {
             {versions?.length === 0 && (
               <li className="history-note">
                 No earlier versions yet. A copy is kept before each change (at most every 10 minutes while you're
-                typing), for 14 days, and one a day for 90 days.
+                typing), for 14 days, one a day for 90 days, and one a month forever.
               </li>
             )}
             {versions?.map((v) => (

@@ -176,8 +176,9 @@ its bytes until that copy expires.
 
 - While a note is being edited, a copy is taken at most every 10 minutes (an hour for notes over 200 KB), plus
   whenever text that sat unchanged for 2 minutes is about to change. Deletes are always copied.
-- Copies last 14 days; the first copy of each note each day, and deleted notes, last 90. Expired copies are cleared
-  out whenever a new copy is taken in the vault, so there's no scheduled job. Text over 1 KB is stored gzipped.
+- Copies last 14 days; the first copy of each note each day, and deleted notes, last 90; the first copy of each note
+  each month is kept forever (except for attachments, whose copies would keep their bytes too). Expired copies are
+  cleared out whenever a new copy is taken in the vault, so there's no scheduled job. Text over 1 KB is stored gzipped.
 - Renaming a note moves its history along. Attachments' copies hold only their hash (the bytes stay in the file store).
 - `POST /note/history {vault, path}` lists a note's copies (no content); `POST /note/version {vault, id}` gets one;
   `POST /note/restore {vault, id, baseVersion}` puts one back like a write (and always keeps a copy of what it

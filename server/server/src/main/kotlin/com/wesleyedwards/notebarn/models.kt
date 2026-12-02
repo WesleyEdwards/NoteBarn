@@ -249,8 +249,8 @@ enum class VersionReason {
 
 /**
  * An earlier copy of a note, kept so a bad edit or a delete can be undone (see NoteHistory). Copies are taken at most
- * every so often while a note is being edited, and each is deleted at [expiresAt]. When a note is renamed, its
- * history moves with it.
+ * every so often while a note is being edited, and each is deleted at [expiresAt] (never, when it's null). When a note
+ * is renamed, its history moves with it.
  */
 @Queryable
 @IndexSet(["vault", "path", "savedAt"])
@@ -274,7 +274,7 @@ data class NoteVersion(
     /** When this copy was taken (when the content was replaced or deleted). */
     val savedAt: Instant,
     val reason: VersionReason,
-    val expiresAt: Instant,
+    val expiresAt: Instant?,
 ) : HasOwner<NoteVersion.ID> {
 
     @JvmInline

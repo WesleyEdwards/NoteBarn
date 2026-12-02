@@ -1,8 +1,11 @@
 package com.wesleyedwards.notebarn.data
 
 import com.lightningkite.services.database.*
+import com.lightningkite.services.database.optics.notNull
 import com.wesleyedwards.notebarn.*
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.zip.GZIPInputStream
@@ -16,8 +19,9 @@ import kotlin.time.Instant
  * Keeps earlier copies of notes ([NoteVersion]) so edits and deletes can be undone, without keeping every save: the
  * web app saves less than a second after typing stops, so a copy is taken at most every [EDIT_GAP] while a note is
  * being edited (plus whenever text that had been left alone for [RESTING] is about to change). Copies last
- * [SHORT_KEEP], except the first of each day and deleted notes, which last [LONG_KEEP]. Expired copies are cleared
- * out whenever a new copy is taken in the vault, so there's no scheduled job to run.
+ * [SHORT_KEEP], except the first of each day and deleted notes, which last [LONG_KEEP], and the first of each month,
+ * which is kept forever (so a note's state can be looked back on years later). Expired copies are cleared out whenever
+ * a new copy is taken in the vault, so there's no scheduled job to run.
  */
 object NoteHistory {
     val EDIT_GAP = 10.minutes
@@ -54,7 +58,7 @@ object NoteHistory {
                     Modification {
                         it.reason assign VersionReason.Delete
                         it.savedAt assign now
-                        it.expiresAt assign now + LONG_KEEP
+                        if (latest.expiresAt != null) it.expiresAt assign now + LONG_KEEP
                     }
                 )
             }
@@ -67,7 +71,13 @@ object NoteHistory {
         }
 
         val firstToday = latest == null || dayOf(latest.savedAt) != dayOf(now)
-        val keep = if (reason == VersionReason.Delete || firstToday) LONG_KEEP else SHORT_KEEP
+        val firstThisMonth = latest == null || monthOf(latest.savedAt) != monthOf(now)
+        // Claude: attachments aren't kept forever, since their copies hold on to the attachment's bytes.
+        val expiresAt = when {
+            firstThisMonth && !existing.attachment -> null
+            reason == VersionReason.Delete || firstToday -> now + LONG_KEEP
+            else -> now + SHORT_KEEP
+        }
         val packed = if (existing.attachment) null else compress(existing.content)
         table.insertOne(
             NoteVersion(
@@ -83,10 +93,10 @@ object NoteHistory {
                 modifiedAt = existing.modifiedAt,
                 savedAt = now,
                 reason = reason,
-                expiresAt = now + keep,
+                expiresAt = expiresAt,
             )
         )
-        table.deleteManyIgnoringOld(Condition { (it.vault eq existing.vault) and (it.expiresAt lt now) })
+        table.deleteManyIgnoringOld(Condition { (it.vault eq existing.vault) and (it.expiresAt.notNull lt now) })
     }
 
     /** A renamed note takes its history along. */
@@ -113,6 +123,8 @@ object NoteHistory {
     )
 
     private fun dayOf(at: Instant) = Math.floorDiv(at.epochSeconds, 86_400L)
+
+    private fun monthOf(at: Instant) = at.toLocalDateTime(TimeZone.UTC).let { it.year to it.month }
 
     /** Gzipped and in base64, or null when that wouldn't be smaller. */
     fun compress(text: String): String? {

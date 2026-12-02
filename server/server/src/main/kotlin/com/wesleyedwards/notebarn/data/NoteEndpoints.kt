@@ -425,7 +425,6 @@ object NoteEndpoints : ServerBuilder() {
             historyInfo.table().find(
                 Condition { (it.vault eq vault._id) and (it.path eq path) },
                 orderBy = sort { it.savedAt.descending() },
-                limit = 500,
             ).toList().map(NoteHistory::summary)
         }
     )

@@ -18,6 +18,8 @@ import com.wesleyedwards.notebarn.data.UserEndpoints.info
 import com.wesleyedwards.notebarn.data.VaultEndpoints
 import com.wesleyedwards.notebarn.data.VaultEndpoints.info
 import kotlinx.coroutines.flow.toList
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlin.test.*
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -102,19 +104,30 @@ class NoteHistoryTest {
     }
 
     @Test
-    fun `the first copy of a day lasts longer than the rest`() = testServer {
+    fun `the first copy of a month is kept forever, and of a day longer than the rest`() = testServer {
         val (auth, vault) = setUp()
         write(auth, vault, "A.md", "one")
         later += 1.minutes
         write(auth, vault, "A.md", "two")
         later += 11.minutes
         write(auth, vault, "A.md", "three")
-        val table = NoteVersion.info.table()
-        val copies = table.find(Condition.Always, orderBy = sort { it.savedAt.ascending() }).toList()
-        assertEquals(2, copies.size)
-        val dayChanged = copies[0].savedAt.epochSeconds / 86_400 != copies[1].savedAt.epochSeconds / 86_400
-        assertEquals(NoteHistory.LONG_KEEP, copies[0].expiresAt - copies[0].savedAt)
-        assertEquals(if (dayChanged) NoteHistory.LONG_KEEP else NoteHistory.SHORT_KEEP, copies[1].expiresAt - copies[1].savedAt)
+        later += 1.days
+        write(auth, vault, "A.md", "four")
+        val copies = NoteVersion.info.table().find(Condition.Always, orderBy = sort { it.savedAt.ascending() }).toList()
+        assertEquals(3, copies.size)
+        fun keptFor(v: NoteVersion) = v.expiresAt?.let { it - v.savedAt }
+        fun monthOf(v: NoteVersion) = v.savedAt.toLocalDateTime(TimeZone.UTC).let { it.year to it.month }
+        fun dayOf(v: NoteVersion) = v.savedAt.epochSeconds / 86_400
+        assertNull(keptFor(copies[0]))
+        // Claude: the real clock may cross midnight or a month's end mid-test.
+        val expected1 = when {
+            monthOf(copies[1]) != monthOf(copies[0]) -> null
+            dayOf(copies[1]) != dayOf(copies[0]) -> NoteHistory.LONG_KEEP
+            else -> NoteHistory.SHORT_KEEP
+        }
+        assertEquals(expected1, keptFor(copies[1]))
+        val expected2 = if (monthOf(copies[2]) != monthOf(copies[1])) null else NoteHistory.LONG_KEEP
+        assertEquals(expected2, keptFor(copies[2]))
     }
 
     @Test
@@ -196,14 +209,28 @@ class NoteHistoryTest {
     }
 
     @Test
-    fun `expired copies are cleared out`() = testServer {
+    fun `expired copies are cleared out, but not the ones kept forever`() = testServer {
         val (auth, vault) = setUp()
         write(auth, vault, "A.md", "one")
         later += 1.minutes
-        write(auth, vault, "A.md", "two")
-        later += 100.days
-        write(auth, vault, "A.md", "three")
-        assertEquals(listOf("two"), history(auth, vault, "A.md").map { contentOf(auth, vault, it) })
+        write(auth, vault, "A.md", "two") // copies "one", the month's first
+        later += 11.minutes
+        write(auth, vault, "A.md", "three") // copies "two", which expires
+        later += 400.days
+        write(auth, vault, "A.md", "four") // copies "three", the month's first; clears out "two"
+        assertEquals(listOf("three", "one"), history(auth, vault, "A.md").map { contentOf(auth, vault, it) })
+    }
+
+    @Test
+    fun `marking a copy kept forever as a delete doesn't shorten it`() = testServer {
+        val (auth, vault) = setUp()
+        val note = write(auth, vault, "A.md", "one")
+        val table = NoteVersion.info.table()
+        NoteHistory.beforeChange(table, note, VersionReason.Edit) // the month's first copy
+        NoteHistory.beforeChange(table, note, VersionReason.Delete) // same content: marks that copy instead
+        val copy = table.find(Condition.Always).toList().single()
+        assertEquals(VersionReason.Delete, copy.reason)
+        assertNull(copy.expiresAt)
     }
 
     @Test
