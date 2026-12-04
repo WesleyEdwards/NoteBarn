@@ -2,6 +2,7 @@ package com.wesleyedwards.notebarn
 
 import com.lightningkite.lightningserver.auth.testAuth
 import com.lightningkite.lightningserver.runtime.test.TestRunner
+import com.lightningkite.lightningserver.runtime.test.execute
 import com.lightningkite.lightningserver.runtime.test.testBlocking
 import com.lightningkite.lightningserver.settings.set
 import com.lightningkite.lightningserver.typed.test
@@ -37,20 +38,22 @@ class BackupsTest {
     @Test
     fun `a backup restores into an empty database`() {
         testServer {
-            val user = User.info.table().insertOne(User(email = "me@test.com".toEmailAddress()))!!
+            val user = execute { User.info.table().insertOne(User(email = "me@test.com".toEmailAddress()))!! }
             val auth = UserAuth.testAuth(user)
             val vault = VaultEndpoints.rest.insert.test(auth, Vault(owner = user._id, name = "Personal"))
             val v1 = NoteEndpoints.write.test(auth, WriteNote(vault._id, "a.md", "one")).note!!.version
             NoteEndpoints.write.test(auth, WriteNote(vault._id, "a.md", "two", baseVersion = v1))
-            Backups.take()
+            execute { Backups.take() }
         }
         val file = File(backupDir, backupNames().single())
 
         testServer {
-            Backups.restore(file.readBytes())
-            assertEquals("two", Note.info.table().findOne(Condition { it.path eq "a.md" })!!.content)
-            assertEquals(1, User.info.table().count())
-            assertFailsWith<IllegalStateException> { Backups.restore(file.readBytes()) }
+            execute {
+                Backups.restore(file.readBytes())
+                assertEquals("two", Note.info.table().findOne(Condition { it.path eq "a.md" })!!.content)
+                assertEquals(1, User.info.table().count())
+                assertFailsWith<IllegalStateException> { Backups.restore(file.readBytes()) }
+            }
         }
     }
 
@@ -59,7 +62,7 @@ class BackupsTest {
         repeat(Backups.KEEP + 5) { i ->
             File(backupDir, "2000-01-%02d.json.gz".format(i + 1)).writeBytes(byteArrayOf())
         }
-        Backups.take()
+        execute { Backups.take() }
         val names = backupNames()
         assertEquals(Backups.KEEP, names.size)
         assertFalse("2000-01-01.json.gz" in names)

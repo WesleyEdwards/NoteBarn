@@ -4,6 +4,7 @@ import com.lightningkite.lightningserver.NotFoundException
 import com.lightningkite.lightningserver.auth.Authentication
 import com.lightningkite.lightningserver.auth.testAuth
 import com.lightningkite.lightningserver.runtime.test.TestRunner
+import com.lightningkite.lightningserver.runtime.test.execute
 import com.lightningkite.lightningserver.runtime.test.testBlocking
 import com.lightningkite.lightningserver.settings.set
 import com.lightningkite.lightningserver.typed.test
@@ -44,7 +45,7 @@ class NoteHistoryTest {
 
     context(_: TestRunner<*>)
     private suspend fun setUp(email: String = "me@test.com"): Pair<Authentication<User>, Vault> {
-        val user = User.info.table().insertOne(User(email = email.toEmailAddress()))!!
+        val user = execute { User.info.table().insertOne(User(email = email.toEmailAddress()))!! }
         val auth = UserAuth.testAuth(user)
         val vault = VaultEndpoints.rest.insert.test(auth, Vault(owner = user._id, name = "Personal"))
         return auth to vault
@@ -113,7 +114,7 @@ class NoteHistoryTest {
         write(auth, vault, "A.md", "three")
         later += 1.days
         write(auth, vault, "A.md", "four")
-        val copies = NoteVersion.info.table().find(Condition.Always, orderBy = sort { it.savedAt.ascending() }).toList()
+        val copies = execute { NoteVersion.info.table().find(Condition.Always, orderBy = sort { it.savedAt.ascending() }).toList() }
         assertEquals(3, copies.size)
         fun keptFor(v: NoteVersion) = v.expiresAt?.let { it - v.savedAt }
         fun monthOf(v: NoteVersion) = v.savedAt.toLocalDateTime(TimeZone.UTC).let { it.year to it.month }
@@ -183,7 +184,7 @@ class NoteHistoryTest {
         write(auth, vault, "Big.md", big)
         later += 1.minutes
         write(auth, vault, "Big.md", "short now")
-        val stored = NoteVersion.info.table().find(Condition.Always).toList().single()
+        val stored = execute { NoteVersion.info.table().find(Condition.Always).toList().single() }
         assertTrue(stored.compressed)
         assertTrue(stored.content.length < big.length / 3)
         assertEquals(big, contentOf(auth, vault, history(auth, vault, "Big.md").single()))
@@ -225,10 +226,12 @@ class NoteHistoryTest {
     fun `marking a copy kept forever as a delete doesn't shorten it`() = testServer {
         val (auth, vault) = setUp()
         val note = write(auth, vault, "A.md", "one")
-        val table = NoteVersion.info.table()
-        NoteHistory.beforeChange(table, note, VersionReason.Edit) // the month's first copy
-        NoteHistory.beforeChange(table, note, VersionReason.Delete) // same content: marks that copy instead
-        val copy = table.find(Condition.Always).toList().single()
+        val copy = execute {
+            val table = NoteVersion.info.table()
+            NoteHistory.beforeChange(table, note, VersionReason.Edit) // the month's first copy
+            NoteHistory.beforeChange(table, note, VersionReason.Delete) // same content: marks that copy instead
+            table.find(Condition.Always).toList().single()
+        }
         assertEquals(VersionReason.Delete, copy.reason)
         assertNull(copy.expiresAt)
     }
@@ -253,8 +256,10 @@ class NoteHistoryTest {
         write(auth, vault, "A.md", "one")
         later += 1.minutes
         write(auth, vault, "A.md", "two")
-        assertEquals(1, NoteVersion.info.table().count(Condition.Always))
-        Vault.info.table().deleteOne(Condition { it._id eq vault._id })
-        assertEquals(0, NoteVersion.info.table().count(Condition.Always))
+        execute {
+            assertEquals(1, NoteVersion.info.table().count(Condition.Always))
+            Vault.info.table().deleteOne(Condition { it._id eq vault._id })
+            assertEquals(0, NoteVersion.info.table().count(Condition.Always))
+        }
     }
 }

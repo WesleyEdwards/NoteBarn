@@ -1,10 +1,12 @@
 package com.wesleyedwards.notebarn
 
 import com.lightningkite.lightningserver.BadRequestException
+import com.lightningkite.lightningserver.ForbiddenException
 import com.lightningkite.lightningserver.NotFoundException
 import com.lightningkite.lightningserver.auth.Authentication
 import com.lightningkite.lightningserver.auth.testAuth
 import com.lightningkite.lightningserver.runtime.test.TestRunner
+import com.lightningkite.lightningserver.runtime.test.execute
 import com.lightningkite.lightningserver.runtime.test.testBlocking
 import com.lightningkite.lightningserver.settings.set
 import com.lightningkite.lightningserver.typed.test
@@ -25,7 +27,7 @@ import kotlin.test.*
 class NoteEndpointsTest {
     context(_: TestRunner<*>)
     private suspend fun setUp(email: String = "me@test.com"): Pair<Authentication<User>, Vault> {
-        val user = User.info.table().insertOne(User(email = email.toEmailAddress()))!!
+        val user = execute { User.info.table().insertOne(User(email = email.toEmailAddress()))!! }
         val auth = UserAuth.testAuth(user)
         val vault = VaultEndpoints.rest.insert.test(auth, Vault(owner = user._id, name = "Personal"))
         return auth to vault
@@ -36,6 +38,7 @@ class NoteEndpointsTest {
             database set Database.Settings("ram")
             cache set Cache.Settings("ram")
             files set ExternalFileSystem.Settings("file://${kotlin.io.path.createTempDirectory("notebarn-files")}?serveUrl=files")
+            admins set listOf("boss@test.com")
         },
         action = action,
     )
@@ -183,7 +186,7 @@ class NoteEndpointsTest {
     fun `deleting a vault deletes its notes`() = testServer {
         val (auth, vault) = setUp()
         NoteEndpoints.write.test(auth, WriteNote(vault._id, "A.md", "x"))
-        Vault.info.table().deleteOne(Condition { it._id eq vault._id })
+        execute { Vault.info.table().deleteOne(Condition { it._id eq vault._id }) }
         assertEquals(0, NoteEndpoints.rest.query.test(auth, Query(Condition.Always)).size)
     }
 
@@ -195,7 +198,7 @@ class NoteEndpointsTest {
     private suspend fun upload(auth: Authentication<User>, vault: Vault, bytes: ByteArray): String {
         val hash = sha256(bytes)
         val info = NoteEndpoints.attachmentUpload.test(auth, AttachmentUpload(vault._id, hash, bytes.size.toLong()))
-        if (info.uploadUrl != null) NoteEndpoints.blob(vault._id, hash).put(TypedData.bytes(bytes, MediaType.Application.OctetStream))
+        if (info.uploadUrl != null) execute { NoteEndpoints.blob(vault._id, hash).put(TypedData.bytes(bytes, MediaType.Application.OctetStream)) }
         return hash
     }
 
@@ -241,9 +244,9 @@ class NoteEndpointsTest {
 
         // Bytes stored under the wrong hash are refused, and thrown away.
         val wrong = sha256(byteArrayOf(6))
-        NoteEndpoints.blob(vault._id, wrong).put(TypedData.bytes(byteArrayOf(7), MediaType.Application.OctetStream))
+        execute { NoteEndpoints.blob(vault._id, wrong).put(TypedData.bytes(byteArrayOf(7), MediaType.Application.OctetStream)) }
         assertFailsWith<BadRequestException> { NoteEndpoints.writeAttachment.test(auth, WriteAttachment(vault._id, "a.png", wrong)) }
-        assertNull(NoteEndpoints.blob(vault._id, wrong).head())
+        assertNull(execute { NoteEndpoints.blob(vault._id, wrong).head() })
 
         assertFailsWith<BadRequestException> { NoteEndpoints.attachmentUpload.test(auth, AttachmentUpload(vault._id, "../../etc", 1)) }
         val (other, _) = setUp("other@test.com")
@@ -260,12 +263,14 @@ class NoteEndpointsTest {
         NoteEndpoints.delete.test(auth, DeleteNote(vault._id, "deleted.png"))
         val stray = upload(auth, vault, byteArrayOf(3))
 
-        NoteEndpoints.deleteUnusedAttachments()
+        execute {
+            NoteEndpoints.deleteUnusedAttachments()
 
-        assertNotNull(NoteEndpoints.blob(vault._id, live).head())
-        // Still in the history, so it can be restored.
-        assertNotNull(NoteEndpoints.blob(vault._id, deleted).head())
-        assertNull(NoteEndpoints.blob(vault._id, stray).head())
+            assertNotNull(NoteEndpoints.blob(vault._id, live).head())
+            // Still in the history, so it can be restored.
+            assertNotNull(NoteEndpoints.blob(vault._id, deleted).head())
+            assertNull(NoteEndpoints.blob(vault._id, stray).head())
+        }
     }
 
     @Test
@@ -273,7 +278,7 @@ class NoteEndpointsTest {
         val (auth, vault) = setUp()
         NoteEndpoints.write.test(auth, WriteNote(vault._id, "A.md", "hello"))
         val (boss, _) = setUp("boss@test.com")
-        // Claude: .test() skips the auth requirement, so only the counts are checked here.
+        assertFailsWith<ForbiddenException> { AdminEndpoints.stats.test(auth, Unit) }
         val stats = AdminEndpoints.stats.test(boss, Unit)
         assertEquals(2, stats.users)
         assertEquals(2, stats.vaults)

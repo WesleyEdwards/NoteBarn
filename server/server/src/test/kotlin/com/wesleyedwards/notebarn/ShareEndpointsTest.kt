@@ -4,6 +4,7 @@ import com.lightningkite.lightningserver.NotFoundException
 import com.lightningkite.lightningserver.auth.Authentication
 import com.lightningkite.lightningserver.auth.testAuth
 import com.lightningkite.lightningserver.runtime.test.TestRunner
+import com.lightningkite.lightningserver.runtime.test.execute
 import com.lightningkite.lightningserver.runtime.test.testBlocking
 import com.lightningkite.lightningserver.settings.set
 import com.lightningkite.lightningserver.typed.test
@@ -23,7 +24,7 @@ import kotlin.test.*
 class ShareEndpointsTest {
     context(_: TestRunner<*>)
     private suspend fun setUp(email: String = "me@test.com"): Pair<Authentication<User>, Vault> {
-        val user = User.info.table().insertOne(User(email = email.toEmailAddress()))!!
+        val user = execute { User.info.table().insertOne(User(email = email.toEmailAddress()))!! }
         val auth = UserAuth.testAuth(user)
         val vault = VaultEndpoints.rest.insert.test(auth, Vault(owner = user._id, name = "Personal"))
         return auth to vault
@@ -41,7 +42,7 @@ class ShareEndpointsTest {
     context(_: TestRunner<*>)
     private suspend fun attach(auth: Authentication<User>, vault: Vault, path: String, bytes: ByteArray): String {
         val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-        NoteEndpoints.blob(vault._id, hash).put(TypedData.bytes(bytes, MediaType.Application.OctetStream))
+        execute { NoteEndpoints.blob(vault._id, hash).put(TypedData.bytes(bytes, MediaType.Application.OctetStream)) }
         assertTrue(NoteEndpoints.writeAttachment.test(auth, WriteAttachment(vault._id, path, hash)).success)
         return hash
     }
