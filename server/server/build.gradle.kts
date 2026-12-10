@@ -40,6 +40,7 @@ dependencies {
     implementation("commons-logging:commons-logging:1.3.5")
     // For AdminEndpoints' dbStats. database-mongodb uses it without exposing it; keep the version it uses.
     implementation("org.mongodb:mongodb-driver-kotlin-coroutine:5.12.0")
+    implementation(libs.aws.signin)
 
     api(libs.kotliner.cli)
     api(sa.database)
@@ -54,6 +55,7 @@ dependencies {
     implementation(sa.files.s3)
     implementation(ls.engine.netty)
     implementation(ls.engine.aws.serverless)
+    implementation(ls.secret.source.aws)
 
     ksp(sa.database.processor)
 

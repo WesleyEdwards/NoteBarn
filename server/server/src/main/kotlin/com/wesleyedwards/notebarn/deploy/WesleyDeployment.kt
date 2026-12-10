@@ -8,6 +8,7 @@ import com.lightningkite.lightningserver.engine.awsserverless.AwsAdapter
 import com.lightningkite.lightningserver.terraform.EncryptedFileSecretSource
 import com.lightningkite.lightningserver.terraform.PasswordFetcher
 import com.lightningkite.lightningserver.terraform.SecretSource
+import com.lightningkite.lightningserver.terraform.S3EncryptedSecretSource
 import com.lightningkite.lightningserver.terraform.awsserverless.TerraformAwsServerlessDomainBuilder
 import com.lightningkite.lightningserver.terraform.generated
 import com.lightningkite.services.LoggingSettings
@@ -61,9 +62,11 @@ object WesleyDeployment : TerraformAwsServerlessDomainBuilder<Server>(Server) {
     override val debug = false
     override val emergencyContact = "wesleyutahedwards@gmail.com".toEmailAddress()
 
-    override val secretsSource: SecretSource = EncryptedFileSecretSource(
-        file = File("./wesley-aws-settings"),
-        name = "Settings",
+    override val secretsSource: SecretSource = S3EncryptedSecretSource(
+        profile = "personal",
+        bucket = "wesleyed-terraform",
+        key = "notebarn/server/prod-secrets",
+        region = Region.US_WEST_2,
         passwordFetcher = object : PasswordFetcher() {
             override fun read(prompt: String, verify: (String) -> Unit): String {
                 val properties = Properties()

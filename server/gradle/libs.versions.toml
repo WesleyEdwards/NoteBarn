@@ -5,10 +5,12 @@ kotlinerCli = "1.0.5"
 kotlinxSerializationCsvDurable = "0.2.21-1"
 ksp = "2.3.13"
 shadow = "8.3.11"
+aws = "2.55.5"
 
 [libraries]
 comLightningKite-csvDurable = { module = "com.lightningkite:kotlinx-serialization-csv-durable", version = { ref = "kotlinxSerializationCsvDurable" } }
 kotliner-cli = { module = "com.lightningkite:kotliner-cli", version = { ref = "kotlinerCli" } }
+aws-signin = { module = "software.amazon.awssdk:signin", version = { ref = "aws" } }
 
 [plugins]
 graalVmNative = { id = "org.graalvm.buildtools.native", version = { ref = "graalVmNative" } }
