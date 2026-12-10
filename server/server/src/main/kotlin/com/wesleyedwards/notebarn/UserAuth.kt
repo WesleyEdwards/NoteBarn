@@ -1,6 +1,5 @@
 package com.wesleyedwards.notebarn
 
-import com.lightningkite.lightningserver.ForbiddenException
 import com.lightningkite.lightningserver.NotFoundException
 import com.lightningkite.lightningserver.auth.*
 import com.lightningkite.lightningserver.definition.builder.ServerBuilder
@@ -39,20 +38,26 @@ object UserAuth : PrincipalType<User, User.ID>, ServerBuilder() {
 
     context(server: ServerRuntime)
     override suspend fun fetchByProperty(property: String, value: String): User? = when (property) {
-        "email" -> {
-            if (!canLogIn(value)) throw ForbiddenException("This email isn't allowed to log in.")
-            User.info.table().run {
-                findOne(Condition { it.email eq value.toEmailAddress() })
-                    ?: insertOne(User(email = value.toEmailAddress()))
-            }
-        }
+        // Claude: only called once the emailed code checks out, so this creates accounts for real owners only.
+        "email" -> User.info.table().findOne(Condition { it.email eq value.toEmailAddress() })
+            ?: User.info.table().insertOne(User(email = value.toEmailAddress())).also { tellAdminsAbout(it) }
 
         else -> super.fetchByProperty(property, value)
     }
 
     context(_: ServerRuntime)
-    private fun canLogIn(email: String): Boolean =
-        emailAllowed(Server.allowedEmails(), email) || emailListed(Server.admins(), email)
+    private suspend fun tellAdminsAbout(newUser: User) {
+        val to = Server.admins().map { EmailAddressWithName(it) }
+        if (to.isEmpty()) return
+        Server.email().send(
+            Email(
+                subject = "${newUser.email.raw} signed up for Notebarn",
+                to = to,
+                html = "<p>${newUser.email.raw} just made a Notebarn account.</p>",
+                plainText = "${newUser.email.raw} just made a Notebarn account.",
+            )
+        )
+    }
 
     override val precache: List<AuthCacheKey<User, *>> = listOf(RoleCache)
 
@@ -78,8 +83,6 @@ object UserAuth : PrincipalType<User, User.ID>, ServerBuilder() {
 
     context(_: ServerRuntime)
     private fun codeEmail(to: EmailAddress, pin: String): Email {
-        // Checked here so no code is ever emailed to an address that couldn't use it.
-        if (!canLogIn(to.raw)) throw ForbiddenException("This email isn't allowed to log in.")
         val minutes = pins.expiration.inWholeMinutes
         return Email(
             subject = "Your Notebarn code is $pin",

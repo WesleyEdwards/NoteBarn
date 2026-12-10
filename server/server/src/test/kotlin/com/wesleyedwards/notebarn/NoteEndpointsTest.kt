@@ -287,20 +287,11 @@ class NoteEndpointsTest {
     }
 }
 
-class AllowedEmailsTest {
+class AdminEmailsTest {
     @Test
-    fun `only listed emails may log in, ignoring case, unless the list has a star`() {
-        val allowed = listOf("Me@Example.com")
-        assertTrue(emailAllowed(allowed, "me@example.com"))
-        assertTrue(emailAllowed(allowed, " ME@EXAMPLE.COM "))
-        assertFalse(emailAllowed(allowed, "stranger@example.com"))
-        assertTrue(emailAllowed(listOf("*"), "anyone@example.com"))
-        assertFalse(emailAllowed(emptyList(), "me@example.com"))
-    }
-
-    @Test
-    fun `a star lists nobody as an admin`() {
-        assertTrue(emailListed(listOf("Me@Example.com"), " me@example.com "))
+    fun `admins are matched ignoring case, and a star lists nobody`() {
+        assertTrue(emailListed(listOf("Me@Example.com"), " ME@EXAMPLE.COM "))
+        assertFalse(emailListed(listOf("Me@Example.com"), "stranger@example.com"))
         assertFalse(emailListed(listOf("*"), "anyone@example.com"))
     }
 }

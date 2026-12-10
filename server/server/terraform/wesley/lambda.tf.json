@@ -209,7 +209,6 @@
                 "emergencyContact": "wesleyutahedwards@gmail.com"
             },
             "database": "mongodb+srv://notebarndatabase-main:${random_password.database.result}@${replace(mongodbatlas_advanced_cluster.database.connection_strings.standard_srv, \"mongodb+srv://\", \"\")}/default?retryWrites=true&w=majority&atlasSearch=true",
-            "allowedEmails": "${var.allowedEmails}",
             "files": "s3://${aws_s3_bucket.files.bucket}.s3-${aws_s3_bucket.files.region}.amazonaws.com/?signedUrlDuration=12h",
             "logging": {
                 "default": {

@@ -50,14 +50,8 @@ object Server : ServerBuilder() {
     val backups = setting("backups", ExternalFileSystem.Settings("file://local/backups?serveUrl=backups"), optional = true)
 
     /**
-     * Who may log in. "*" lets anyone in, which is only meant for local development: everyone who logs in gets their
-     * own vaults, but this is a personal server.
-     */
-    val allowedEmails = setting("allowedEmails", emptyList<String>())
-
-    /**
-     * Who gets the Root role (so may use the admin endpoints, like /meta's). They may log in even if they aren't in
-     * [allowedEmails]. Matched like [allowedEmails], except that "*" matches nobody.
+     * Who gets the Root role (so may use the admin endpoints, like /meta's). They're emailed when someone signs up.
+     * Matched ignoring case.
      */
     val admins = setting("admins", emptyList<String>())
 

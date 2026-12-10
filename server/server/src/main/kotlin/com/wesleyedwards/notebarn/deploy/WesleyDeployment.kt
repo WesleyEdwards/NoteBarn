@@ -104,7 +104,6 @@ object WesleyDeployment : TerraformAwsServerlessDomainBuilder<Server>(Server) {
         backups.awsS3Bucket(signedUrlDuration = 1.hours, forceDestroy = false)
         secretBasis.generated()
         telemetrySettings.direct(TelemetryBackend.Settings())
-        allowedEmails.byVariable()
         admins.byVariable()
 
         emit("errorAlarms") {

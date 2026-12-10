@@ -24,7 +24,7 @@ cd server && ./gradlew server:serve
 npm install && cd web && npm run dev
 ```
 
-Locally `allowedEmails` is `["*"]` and email is `console`, so sign in with any address and copy the code from the
+Anyone can sign up. Locally email is `console`, so sign in with any address and copy the code from the
 server's output. To be an admin, put your email in `admins` in `server/settings.json` (it doesn't take `"*"`). Open
 the dev URL on your phone (same Wi-Fi, `http://<computer-ip>:8917`) to try it there.
 
@@ -115,9 +115,9 @@ Server (Lambda, Mongo Atlas free tier, SES email, DynamoDB cache):
 
 1. Run `WesleyDeployment.EditSettings.main` to create or edit the encrypted `server/wesley-aws-settings` (put its
    password in `server/local.properties` as `DEPLOYMENT_SETTINGS_KEY`).
-2. Run `WesleyDeployment.Deploy.main`. It deploys to `api.notebarn.wesleyed.com`; only the emails in
-   `allowedEmails` or `admins` can sign in, and those in `admins` get the Root role (for the admin endpoints, like
-   `/meta`, and the web app's Admin page at `/admin`, which shows Atlas storage against the free tier's 512 MB). Both lists are kept in `wesley-aws-settings`, not in git; change them with step 1.
+2. Run `WesleyDeployment.Deploy.main`. It deploys to `api.notebarn.wesleyed.com`; anyone can sign up, which emails
+   everyone in `admins`. Those in `admins` also get the Root role (for the admin endpoints, like
+   `/meta`, and the web app's Admin page at `/admin`, which shows Atlas storage against the free tier's 512 MB). `admins` is kept in `wesley-aws-settings`, not in git; change them with step 1.
 
 **Backups and alarms.** Every night at 10:00 UTC the server saves the whole database (users, vaults, notes, note
 history, shares) as `<date>.json.gz` in a private `notebarn-backups…` S3 bucket and keeps the newest 30. Attachments
