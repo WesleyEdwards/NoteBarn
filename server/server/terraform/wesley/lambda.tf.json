@@ -184,7 +184,15 @@
     },
     "locals": {
         "settings_raw": {
+            "general": {
+                "projectName": "Notebarn",
+                "publicUrl": "https://api.notebarn.wesleyed.com",
+                "wsUrl": "wss://ws.api.notebarn.wesleyed.com?path=",
+                "debug": false,
+                "emergencyContact": "wesleyutahedwards@gmail.com"
+            },
             "cache": "dynamodb://us-west-2/notebarn",
+            "database": "mongodb+srv://notebarndatabase-main:${random_password.database.result}@${replace(mongodbatlas_advanced_cluster.database.connection_strings.standard_srv, \"mongodb+srv://\", \"\")}/default?retryWrites=true&w=majority&atlasSearch=true",
             "cors": {
                 "limitToDomains": [
                     "*"
@@ -201,14 +209,6 @@
                 "forbidOnMatchFail": true
             },
             "secretBasis": "${random_password.secretBasis.result}",
-            "general": {
-                "projectName": "Notebarn",
-                "publicUrl": "https://api.notebarn.wesleyed.com",
-                "wsUrl": "wss://ws.api.notebarn.wesleyed.com?path=",
-                "debug": false,
-                "emergencyContact": "wesleyutahedwards@gmail.com"
-            },
-            "database": "mongodb+srv://notebarndatabase-main:${random_password.database.result}@${replace(mongodbatlas_advanced_cluster.database.connection_strings.standard_srv, \"mongodb+srv://\", \"\")}/default?retryWrites=true&w=majority&atlasSearch=true",
             "files": "s3://${aws_s3_bucket.files.bucket}.s3-${aws_s3_bucket.files.region}.amazonaws.com/?signedUrlDuration=12h",
             "logging": {
                 "default": {
