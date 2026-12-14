@@ -14,6 +14,7 @@ export default function App() {
   const dialogs = useDialogs()
   // Shared notes open for anyone, signed in or not.
   const shared = useMatch("/s/:shareId")
+  const vault = useMatch("/v/:vaultId/*")
   if (shared) return <SharedPage id={shared.params.shareId as Share.ID} />
 
   if (session.state === "loading") return <div className="splash" aria-busy="true" />
@@ -43,8 +44,8 @@ export default function App() {
     <Routes>
       <Route path="/" element={<VaultList api={api} user={user} signOut={signOut} pick={false} />} />
       <Route path="/vaults" element={<VaultList api={api} user={user} signOut={signOut} pick={true} />} />
-      {/* One route for the vault and its notes, so opening a note doesn't remount the workspace. */}
-      <Route path="/v/:vaultId/*" element={<Workspace api={api} user={user} signOut={signOut} accessToken={accessToken} />} />
+      {/* One route for the vault and its notes, so opening a note doesn't remount the workspace. Switching vaults does. */}
+      <Route path="/v/:vaultId/*" element={<Workspace key={vault?.params.vaultId} api={api} user={user} signOut={signOut} accessToken={accessToken} />} />
       <Route path="/admin" element={<AdminPage api={api} />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

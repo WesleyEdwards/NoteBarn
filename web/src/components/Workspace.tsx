@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from "react"
-import {Link, useLocation, useNavigate, useParams} from "react-router-dom"
+import {useLocation, useNavigate, useParams} from "react-router-dom"
 import type {Api, NoteVersionSummary, Share, User, Vault} from "@notebarn/shared/api"
 import {errorMessage} from "../api/client"
 import {liveChangesUrl} from "../backends"
@@ -426,7 +426,7 @@ export function Workspace({
     {label: "Recently deleted…", run: () => setDeletedOpen(true)},
     {label: "Download vault as zip", run: () => void downloadVault()},
     "separator",
-    {label: "Switch vault", run: () => navigate("/vaults")},
+    {label: "Switch vault…", run: () => setVaultPickerAt(menuAt!.anchor)},
     {label: `Sign out (${user.email})`, run: signOut}
   ]
 
@@ -470,10 +470,31 @@ export function Workspace({
   }
 
   const [menuAt, setMenuAt] = useState<{items: MenuItem[]; anchor: MenuAnchor} | null>(null)
+  const [vaultPickerAt, setVaultPickerAt] = useState<MenuAnchor | null>(null)
   const closeMenus = useCallback(() => {
     setMenuAt(null)
     setTreeMenu(null)
+    setVaultPickerAt(null)
   }, [])
+
+  // Claude: Shares the cache VaultList keeps, so the picker opens with the list already there.
+  const [vaults, setVaults] = usePersistentState<Vault[] | null>("vaults", null)
+  const openVaultPicker = (button: HTMLElement) => {
+    const r = button.getBoundingClientRect()
+    setVaultPickerAt({x: r.left, y: r.bottom + 4})
+    api.vault.query({condition: {Always: true}, orderBy: ["name"], limit: 1000}).then(setVaults, () => {})
+  }
+  const vaultPicker: MenuItem[] = [
+    ...(vaults ?? [{_id: vaultId, name: vaultName || "Vault"}]).map((v) => ({
+      label: v.name,
+      checked: v._id === vaultId,
+      run: () => {
+        if (v._id !== vaultId) navigate(`/v/${v._id}`)
+      }
+    })),
+    "separator",
+    {label: "Manage vaults…", run: () => navigate("/vaults")}
+  ]
 
   // Keyboard shortcuts.
   useEffect(() => {
@@ -558,9 +579,9 @@ export function Workspace({
       {sidebarOpen && <div className="scrim" onClick={() => setSidebarOpen(false)} />}
       <aside className={sidebarOpen ? "sidebar open" : "sidebar"} aria-label="Notes">
         <div className="sidebar-header">
-          <Link to="/vaults" className="vault-name" title="Switch vault">
+          <button className="vault-name" title="Switch vault" aria-haspopup="menu" onClick={(e) => openVaultPicker(e.currentTarget)}>
             {vaultName || "Vault"} <span aria-hidden>⇅</span>
-          </Link>
+          </button>
           <button className="icon-button" title="Today's note" onClick={openDaily}>
             <IconCalendar />
           </button>
@@ -681,6 +702,7 @@ export function Workspace({
       </main>
 
       {menuAt && <PopupMenu anchor={menuAt.anchor} items={menuAt.items} onClose={closeMenus} />}
+      {vaultPickerAt && <PopupMenu anchor={vaultPickerAt} items={vaultPicker} onClose={closeMenus} />}
       {treeMenu && <PopupMenu anchor={treeMenu.anchor} items={itemMenu(treeMenu.item)} onClose={closeMenus} />}
       <input
         ref={uploader}

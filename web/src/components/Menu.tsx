@@ -1,6 +1,6 @@
 import {useEffect, useLayoutEffect, useRef, useState} from "react"
 
-export type MenuItem = {label: string; run(): void; danger?: boolean; hint?: string} | "separator"
+export type MenuItem = {label: string; run(): void; danger?: boolean; hint?: string; checked?: boolean} | "separator"
 
 /** Where to open a menu: next to a button (below its right edge), or at a point (a right-click). */
 export type MenuAnchor = {x: number; y: number} | DOMRect
@@ -82,7 +82,8 @@ export function PopupMenu({anchor, items, onClose}: {anchor: MenuAnchor; items: 
           ) : (
             <button
               key={i}
-              role="menuitem"
+              role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+              aria-checked={item.checked}
               className={item.danger ? "danger" : undefined}
               onClick={() => {
                 onClose()
@@ -91,6 +92,7 @@ export function PopupMenu({anchor, items, onClose}: {anchor: MenuAnchor; items: 
             >
               <span>{item.label}</span>
               {item.hint && <kbd>{item.hint}</kbd>}
+              {item.checked && <span className="menu-check">✓</span>}
             </button>
           )
         )}
