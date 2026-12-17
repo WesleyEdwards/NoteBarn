@@ -6,7 +6,7 @@ import {defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWit
 import {highlightSelectionMatches, search, searchKeymap} from "@codemirror/search"
 import {markdown, markdownLanguage} from "@codemirror/lang-markdown"
 import {languages} from "@codemirror/language-data"
-import {HighlightStyle, syntaxHighlighting, indentUnit} from "@codemirror/language"
+import {HighlightStyle, syntaxHighlighting, syntaxTree, indentUnit} from "@codemirror/language"
 import {
   autocompletion,
   closeBrackets,
@@ -152,6 +152,24 @@ function wikilinkAt(view: EditorView, pos: number): string | null {
   return null
 }
 
+/** The web address of the URL or markdown link around a position in the text, if there is one. */
+function urlAt(view: EditorView, pos: number): string | null {
+  // Claude: a click on a node's edge lands between it and its neighbor, so both sides are tried.
+  for (const side of [-1, 1] as const) {
+    const start = syntaxTree(view.state).resolveInner(pos, side)
+    for (let node: typeof start | null = start; node; node = node.parent) {
+      const url = node.name === "URL" ? node : node.name === "Link" || node.name === "Autolink" ? node.getChild("URL") : null
+      if (!url) continue
+      const href = view.state.sliceDoc(url.from, url.to)
+      // Claude: relative links point at notes or attachments, not web pages, and bare `www.` URLs have no scheme.
+      if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return href
+      if (href.startsWith("www.")) return "https://" + href
+      return null
+    }
+  }
+  return null
+}
+
 export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(props, ref) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
@@ -237,11 +255,20 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
           mousedown(event, v) {
             if (!(event.metaKey || event.ctrlKey)) return false
             const pos = v.posAtCoords({x: event.clientX, y: event.clientY})
-            const link = pos === null ? null : wikilinkAt(v, pos)
-            if (!link) return false
-            event.preventDefault()
-            latest.current.onOpenLink(link)
-            return true
+            if (pos === null) return false
+            const link = wikilinkAt(v, pos)
+            if (link) {
+              event.preventDefault()
+              latest.current.onOpenLink(link)
+              return true
+            }
+            const url = urlAt(v, pos)
+            if (url) {
+              event.preventDefault()
+              window.open(url, "_blank", "noopener")
+              return true
+            }
+            return false
           }
         })
       ]
